@@ -1,19 +1,26 @@
 import 'server-only'
 import Stripe from 'stripe'
 
-const secretKey = process.env.STRIPE_SECRET_KEY
+let stripeClient: Stripe | undefined
 
-if (!secretKey) {
-  throw new Error('STRIPE_SECRET_KEY is not set in environment variables')
+export function getStripe(): Stripe {
+  if (!stripeClient) {
+    const secretKey = process.env.STRIPE_SECRET_KEY
+    if (!secretKey) {
+      throw new Error('STRIPE_SECRET_KEY is not set in environment variables')
+    }
+
+    stripeClient = new Stripe(secretKey, {
+      appInfo: {
+        name: 'Gulddal Piercings',
+        version: '1.0.0',
+      },
+      httpClient: Stripe.createFetchHttpClient(),
+    })
+  }
+
+  return stripeClient
 }
-
-export const stripe = new Stripe(secretKey, {
-  appInfo: {
-    name: 'Gulddal Piercings',
-    version: '1.0.0',
-  },
-  httpClient: Stripe.createFetchHttpClient(),
-})
 
 /**
  * Calculate the amount in øre (smallest DKK unit, 100 øre = 1 DKK)

@@ -1,6 +1,6 @@
 import 'server-only'
 import { randomUUID } from 'node:crypto'
-import { stripe } from '@/lib/stripe'
+import { getStripe } from '@/lib/stripe'
 import { writeClient } from '@/sanity/lib/writeClient'
 
 export const SLOT_RESERVATION_MS = 15 * 60 * 1000
@@ -40,12 +40,12 @@ export async function reserveSlot(slotId: string): Promise<ReserveResult> {
 
       if (slot.paymentIntentId) {
         try {
-          const paymentIntent = await stripe.paymentIntents.retrieve(slot.paymentIntentId)
+          const paymentIntent = await getStripe().paymentIntents.retrieve(slot.paymentIntentId)
           if (paymentIntent.status === 'succeeded' || paymentIntent.status === 'processing') {
             return { error: 'unavailable' }
           }
           if (paymentIntent.status !== 'canceled') {
-            await stripe.paymentIntents.cancel(paymentIntent.id)
+            await getStripe().paymentIntents.cancel(paymentIntent.id)
           }
         } catch {
           return { error: 'unavailable' }

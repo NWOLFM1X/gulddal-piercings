@@ -86,10 +86,12 @@ function PaymentForm({
             <span>Forudbetaling:</span>
             <span>{amount.toFixed(2)} kr</span>
           </div>
-          <div className="flex justify-between text-gray-600 dark:text-gray-400">
-            <span>Moms (25%):</span>
-            <span>{tax.toFixed(2)} kr</span>
-          </div>
+          {tax > 0 && (
+            <div className="flex justify-between text-gray-600 dark:text-gray-400">
+              <span>Moms:</span>
+              <span>{tax.toFixed(2)} kr</span>
+            </div>
+          )}
           <div className="border-t border-gray-200 pt-2 dark:border-gray-700">
             <div className="flex justify-between font-semibold">
               <span>I alt:</span>

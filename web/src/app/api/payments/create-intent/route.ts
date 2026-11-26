@@ -1,11 +1,12 @@
 import { type NextRequest, NextResponse } from 'next/server'
-import { stripe, dkkToOre } from '@/lib/stripe'
+import { getStripe, dkkToOre } from '@/lib/stripe'
 import { writeClient } from '@/sanity/lib/writeClient'
 import {
   attachPaymentIntentToReservation,
   releaseSlotReservation,
   reserveSlot,
 } from '@/lib/slot-reservations'
+import type Stripe from 'stripe'
 
 export const runtime = 'nodejs'
 
@@ -22,16 +23,18 @@ type CreatePaymentIntentRequest = {
  * Creates a Stripe PaymentIntent for a piercing booking.
  * This endpoint:
  * 1. Validates the booking data
- * 2. Calculates tax using Stripe Tax API
- * 3. Creates a PaymentIntent with the total amount (including tax)
+ * 2. Calculates the prepayment from current Sanity prices
+ * 3. Creates a PaymentIntent for that amount
  * 4. Returns the client secret and amount details
  */
 export async function POST(req: NextRequest) {
   let reservation: { slotId: string; reservationId: string } | undefined
   let customerId: string | undefined
   let paymentIntentId: string | undefined
+  let stripeClient: Stripe | undefined
 
   try {
+    stripeClient = getStripe()
     const body = (await req.json()) as CreatePaymentIntentRequest
 
     // Validate required fields
@@ -109,7 +112,7 @@ export async function POST(req: NextRequest) {
     reservation = { slotId: body.slotId, reservationId: reservationResult.reservationId }
 
     // Create customer in Stripe (or retrieve if exists)
-    const customer = await stripe.customers.create({
+    const customer = await stripeClient.customers.create({
       email,
       name,
       phone,
@@ -120,34 +123,11 @@ export async function POST(req: NextRequest) {
     })
     customerId = customer.id
 
-    // Calculate tax using Stripe Tax API (Denmark VAT)
-    // https://stripe.com/docs/tax/how-it-works
-    const taxCalculation = await stripe.tax.calculations.create({
-      currency: 'dkk',
-      customer_details: {
-        address: {
-          country: 'DK',
-          line1: 'Unknown', // Required when address is provided
-        },
-        address_source: 'billing', // Required when address is provided
-      } as Parameters<typeof stripe.tax.calculations.create>[0]['customer_details'],
-      line_items: [
-        {
-          amount: amountOre,
-          reference: 'piercing_service',
-          tax_code: 'txcd_20030000', // General - Services (valid Stripe tax code)
-        },
-      ],
-    })
-
-    // Extract tax amount from calculation
-    const taxOre = taxCalculation.tax_amount_exclusive
-
-    // Total amount = base amount + tax
-    const totalOre = amountOre + taxOre
+    const taxOre = 0
+    const totalOre = amountOre
 
     // Create PaymentIntent with total amount
-    const paymentIntent = await stripe.paymentIntents.create({
+    const paymentIntent = await stripeClient.paymentIntents.create({
       amount: totalOre,
       currency: 'dkk',
       customer: customer.id,
@@ -188,16 +168,16 @@ export async function POST(req: NextRequest) {
     })
   } catch (error) {
     let safeToReleaseReservation = true
-    if (paymentIntentId) {
+    if (paymentIntentId && stripeClient) {
       try {
-        await stripe.paymentIntents.cancel(paymentIntentId)
+        await stripeClient.paymentIntents.cancel(paymentIntentId)
       } catch {
         safeToReleaseReservation = false
       }
     }
-    if (customerId) {
+    if (customerId && stripeClient) {
       try {
-        await stripe.customers.del(customerId)
+        await stripeClient.customers.del(customerId)
       } catch {
         console.error('Unable to remove temporary Stripe customer')
       }

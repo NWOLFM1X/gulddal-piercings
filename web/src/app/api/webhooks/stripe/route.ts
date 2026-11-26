@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server'
 import { headers } from 'next/headers'
-import { stripe } from '@/lib/stripe'
+import { getStripe } from '@/lib/stripe'
 import { writeClient } from '@/sanity/lib/writeClient'
 import { sendBookingConfirmationEmail } from '@/lib/email'
 import { releaseSlotReservation } from '@/lib/slot-reservations'
@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
     // Verify webhook signature
     let event: Stripe.Event
     try {
-      event = stripe.webhooks.constructEvent(body, signature, webhookSecret)
+      event = getStripe().webhooks.constructEvent(body, signature, webhookSecret)
     } catch (err) {
       console.error('Webhook signature verification failed:', err)
       return NextResponse.json(

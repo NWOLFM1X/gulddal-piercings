@@ -11,7 +11,7 @@ Last checked: 2026-11-26
 - The Stripe account has zero webhook endpoints. A payment could succeed without this app recording the booking or sending its confirmation.
 - `SANITY_API_WRITE_TOKEN` is configured locally, but the selected Sanity dataset is `production`. Do not send test webhook events to this dataset.
 - Separate test-mode Stripe credentials are configured, but the app's standard Stripe variables still resolve to live mode. The Stripe CLI is not authenticated, so no end-to-end payment/webhook test has run.
-- Stripe Tax is active with a head office address but has zero registrations. The payment route still uses a placeholder customer address and hardcoded tax code; tax treatment must be confirmed before charging.
+- Stripe Tax is active with a head office address but has zero registrations. Per Silke's instruction, the checkout no longer adds a separate VAT/moms amount; Sanity prices are treated as the customer-facing amount. This code change is local and not yet deployed.
 - Slot reservations are now implemented locally, but this code has not been deployed or tested against a safe Sanity dataset.
 
 These checks confirm the API credentials work, not that the checkout flow works end to end.
@@ -50,13 +50,10 @@ The local build succeeds. Full `npm run lint` still reports two unescaped-quote 
 
 ## 4. Verify tax setup with an adviser
 
-The current PaymentIntent route calls Stripe Tax's calculations API using a hardcoded placeholder customer address and a hardcoded product tax code, then adds the returned tax to the amount. The live Stripe account reports Tax settings active, a head office address configured, and zero active registrations. Do not assume this correctly determines Danish VAT or the customer's total.
+The live Stripe account reports Tax settings active, a head office address configured, and zero active registrations. Per Silke's instruction, the checkout should not add VAT/moms on top of Sanity prices; the PaymentIntent now uses the configured prepayment percentage of those prices and adds no separate tax. This is an implementation of the requested pricing behavior, not a determination of the business's legal tax obligations; confirm those separately with Silke or the tax adviser.
 
-- Confirm the business's tax obligations and the correct tax treatment/product tax code with a qualified tax adviser.
-- Collect the real address information needed for the chosen tax flow. Do not use `Unknown` as a customer's address.
-- Check the Stripe Tax settings and active registrations in the relevant jurisdiction before relying on Stripe to collect tax. Recording a registration in Stripe does not register the business with a tax authority.
-- Test tax calculations in the sandbox. Do not create live tax calculations as a test; Stripe can charge for live tax calculations in registered jurisdictions.
-- Confirm whether the prices shown to customers are tax-inclusive or tax-exclusive and make the UI, calculation, and receipt agree.
+- Confirm independently that no VAT/moms should be added or collected for this business. The current checkout does not add a separate tax amount.
+- If tax treatment changes, restore a supported Stripe Tax flow using an accurate customer address and confirmed tax registration; do not reintroduce a placeholder address or guessed tax code.
 
 Stripe's guidance for an existing PaymentIntent + Payment Element integration is its simplified Stripe Tax flow. Review the [Stripe Tax PaymentIntent guide](https://docs.stripe.com/tax/payment-intent/simplified.md) before changing this implementation.
 
