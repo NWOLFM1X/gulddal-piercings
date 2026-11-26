@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { sanityFetch } from "@/sanity/lib/live";
-import { piercingsQuery, availableSlotsQuery, bookingPageQuery } from "@/sanity/lib/queries";
+import { piercingsQuery, availableSlotsQuery, bookingPageQuery, siteSettingsQuery } from "@/sanity/lib/queries";
 import { BookingForm } from "@/components/BookingForm";
 import { Reveal } from "@/components/Reveal";
-import type { Piercing, Slot, BookingPage } from "@/types";
+import type { Piercing, Slot, BookingPage, SiteSettings } from "@/types";
 
 export const metadata: Metadata = {
   title: "Book tid",
@@ -15,11 +15,12 @@ export const dynamic = "force-dynamic";
 
 export default async function BookPage() {
   const now = new Date().toISOString();
-  const [{ data: piercings }, { data: slots }, { data: bookingPage }] =
+  const [{ data: piercings }, { data: slots }, { data: bookingPage }, { data: siteSettings }] =
     await Promise.all([
       sanityFetch({ query: piercingsQuery }),
       sanityFetch({ query: availableSlotsQuery, params: { now } }),
       sanityFetch({ query: bookingPageQuery }),
+      sanityFetch({ query: siteSettingsQuery }),
     ]);
 
   return (
@@ -40,6 +41,7 @@ export default async function BookPage() {
           piercings={(piercings as Piercing[]) ?? []}
           slots={(slots as Slot[]) ?? []}
           helpText={(bookingPage as BookingPage)?.piercingHelpText}
+          siteSettings={(siteSettings as SiteSettings) ?? null}
         />
       </Reveal>
     </div>

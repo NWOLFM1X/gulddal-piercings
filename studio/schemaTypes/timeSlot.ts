@@ -37,6 +37,7 @@ export const timeSlot = defineType({
       options: {
         list: [
           { title: 'Ledig', value: 'available' },
+          { title: 'Reserveret', value: 'reserved' },
           { title: 'Booket', value: 'booked' },
           { title: 'Blokeret', value: 'blocked' },
         ],
@@ -44,6 +45,27 @@ export const timeSlot = defineType({
       },
       initialValue: 'available',
       validation: (rule) => rule.required(),
+    }),
+    defineField({
+      name: 'reservationId',
+      title: 'Reservations-ID',
+      type: 'string',
+      hidden: true,
+      readOnly: true,
+    }),
+    defineField({
+      name: 'reservationExpiresAt',
+      title: 'Reservation udløber',
+      type: 'datetime',
+      hidden: true,
+      readOnly: true,
+    }),
+    defineField({
+      name: 'paymentIntentId',
+      title: 'Stripe PaymentIntent ID',
+      type: 'string',
+      hidden: true,
+      readOnly: true,
     }),
     defineField({
       name: 'note',
@@ -63,6 +85,7 @@ export const timeSlot = defineType({
     prepare({ startsAt, status, note }) {
       const labels: Record<string, string> = {
         available: 'Ledig',
+        reserved: 'Reserveret',
         booked: 'Booket',
         blocked: 'Blokeret',
       }

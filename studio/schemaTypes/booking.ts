@@ -64,7 +64,6 @@ export const booking = defineType({
       name: 'paymentStatus',
       title: 'Betaling',
       type: 'string',
-      description: 'Bruges senere hvis online betaling tilføjes.',
       options: {
         list: [
           { title: 'Ingen', value: 'none' },
@@ -74,6 +73,46 @@ export const booking = defineType({
         layout: 'radio',
       },
       initialValue: 'none',
+    }),
+    defineField({
+      name: 'stripePaymentIntentId',
+      title: 'Stripe Payment Intent ID',
+      type: 'string',
+      hidden: true,
+      readOnly: true,
+    }),
+    defineField({
+      name: 'stripeCustomerId',
+      title: 'Stripe Customer ID',
+      type: 'string',
+      hidden: true,
+      readOnly: true,
+    }),
+    defineField({
+      name: 'amountDKK',
+      title: 'Beløb (DKK)',
+      type: 'number',
+      description: 'Pris før moms',
+      readOnly: true,
+    }),
+    defineField({
+      name: 'taxDKK',
+      title: 'Moms (DKK)',
+      type: 'number',
+      description: 'Momsbetaling (25%)',
+      readOnly: true,
+    }),
+    defineField({
+      name: 'paidAt',
+      title: 'Betalt den',
+      type: 'datetime',
+      readOnly: true,
+    }),
+    defineField({
+      name: 'receiptUrl',
+      title: 'Kvittering (URL)',
+      type: 'url',
+      readOnly: true,
     }),
   ],
   orderings: [

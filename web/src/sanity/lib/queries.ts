@@ -13,7 +13,8 @@ export const siteSettingsQuery = defineQuery(`
     openingHours,
     instagram,
     facebook,
-    tiktok
+    tiktok,
+    paymentSettings
   }
 `)
 
@@ -93,7 +94,7 @@ export const beforeBookingQuery = defineQuery(`
 
 // Ledige tider fra nu og frem.
 export const availableSlotsQuery = defineQuery(`
-  *[_type == "timeSlot" && status == "available" && startsAt >= $now]
+  *[_type == "timeSlot" && (status == "available" || (status == "reserved" && reservationExpiresAt < $now)) && startsAt >= $now]
     | order(startsAt asc){
       _id,
       startsAt,

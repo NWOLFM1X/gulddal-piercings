@@ -91,6 +91,36 @@ export const siteSettings = defineType({
       title: 'TikTok-link',
       type: 'url',
     }),
+
+    // --- Payment Settings ---
+    defineField({
+      name: 'paymentSettings',
+      title: 'Betalingsindstillinger',
+      type: 'object',
+      fields: [
+        defineField({
+          name: 'prepaymentPercentage',
+          title: 'Forudbetaling (%)',
+          type: 'number',
+          initialValue: 50,
+          validation: (rule) =>
+            rule
+              .required()
+              .min(0)
+              .max(100)
+              .error('Skal være mellem 0 og 100%'),
+          description:
+            'Hvor mange procent af den samlede pris skal betales forud? (0-100%). Standard: 50%',
+        }),
+        defineField({
+          name: 'prepaymentRequired',
+          title: 'Kræv forudbetaling',
+          type: 'boolean',
+          initialValue: true,
+          description: 'Skal kunder betale forud før bookingen bekræftes?',
+        }),
+      ],
+    }),
   ],
   preview: {
     prepare() {

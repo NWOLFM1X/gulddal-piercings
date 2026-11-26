@@ -19,6 +19,7 @@ type BookingBody = {
   message?: string
   piercingIds?: string[]
   slotId?: string
+  paymentIntentId?: string
   // Honeypot mod spam-bots. Skal være tom.
   company?: string
 }
@@ -48,6 +49,13 @@ export async function POST(req: NextRequest) {
   // Honeypot: hvis udfyldt, lad som om alt gik godt (bot).
   if (body.company) {
     return NextResponse.json({ ok: true })
+  }
+
+  if (body.paymentIntentId) {
+    return NextResponse.json(
+      { error: 'Betaling bekræftes kun via Stripe-webhook.' },
+      { status: 400 },
+    )
   }
 
   // Validering

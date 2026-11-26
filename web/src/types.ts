@@ -6,6 +6,11 @@ export type SanityImage = {
   hotspot?: { x: number; y: number };
 };
 
+export type PaymentSettings = {
+  prepaymentPercentage?: number;
+  prepaymentRequired?: boolean;
+};
+
 export type SiteSettings = {
   title?: string;
   tagline?: string;
@@ -19,6 +24,7 @@ export type SiteSettings = {
   instagram?: string;
   facebook?: string;
   tiktok?: string;
+  paymentSettings?: PaymentSettings;
 } | null;
 
 export type Piercing = {
