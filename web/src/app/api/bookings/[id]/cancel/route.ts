@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from 'next/server'
 import { writeClient } from '@/sanity/lib/writeClient'
 import { getSession } from '@/lib/auth'
+import { getStripe } from '@/lib/stripe'
 
 export const runtime = 'nodejs'
 
@@ -9,6 +10,7 @@ type BookingRow = {
   _rev: string
   email?: string
   status?: string
+  stripePaymentIntentId?: string
   slot?: {
     _id: string
     _rev: string
@@ -34,7 +36,7 @@ export async function POST(
   try {
     const booking = await writeClient.fetch<BookingRow | null>(
       `*[_type == "booking" && _id == $id][0]{
-        _id, _rev, email, status,
+        _id, _rev, email, status, stripePaymentIntentId,
         "slot": slot->{ _id, _rev, status, startsAt }
       }`,
       { id },
@@ -56,19 +58,51 @@ export async function POST(
       )
     }
 
+    const now = Date.now()
+
     // Kan ikke aflyse en tid der allerede er passeret.
-    if (booking.slot?.startsAt && new Date(booking.slot.startsAt) < new Date()) {
+    if (booking.slot?.startsAt && new Date(booking.slot.startsAt).getTime() < now) {
       return NextResponse.json(
         { error: 'Tiden er allerede passeret og kan ikke aflyses.' },
         { status: 400 },
       )
     }
 
+    let refundStatus: string | null = null
+    const refundEligible = Boolean(
+      booking.slot?.startsAt &&
+        new Date(booking.slot.startsAt).getTime() - now > 24 * 60 * 60 * 1000,
+    )
+
+    if (booking.stripePaymentIntentId) {
+      if (refundEligible) {
+        const refund = await getStripe().refunds.create(
+          { payment_intent: booking.stripePaymentIntentId },
+          { idempotencyKey: `booking-cancel-refund-${booking._id}` },
+        )
+
+        if (refund.status === 'failed' || refund.status === 'canceled') {
+          return NextResponse.json(
+            { error: 'Refunderingen kunne ikke gennemføres. Kontakt os, før du prøver igen.' },
+            { status: 502 },
+          )
+        }
+
+        refundStatus = refund.status
+      } else {
+        refundStatus = 'retained'
+      }
+    }
+
     // Atomisk: markér booking som aflyst og frigiv tiden igen.
     let tx = writeClient
       .transaction()
       .patch(booking._id, (p) =>
-        p.ifRevisionId(booking._rev).set({ status: 'cancelled' }),
+        p.ifRevisionId(booking._rev).set({
+          status: 'cancelled',
+          ...(refundStatus === 'succeeded' ? { paymentStatus: 'refunded' } : {}),
+          ...(refundStatus === 'pending' ? { paymentStatus: 'refund_pending' } : {}),
+        }),
       )
 
     if (booking.slot && booking.slot.status === 'booked') {
@@ -94,7 +128,7 @@ export async function POST(
       slotStartsAt: booking.slot?.startsAt,
     })
 
-    return NextResponse.json({ ok: true })
+    return NextResponse.json({ ok: true, refundStatus: refundStatus ?? 'not_applicable' })
   } catch (err) {
     console.error('Aflysnings-fejl:', err)
     return NextResponse.json(

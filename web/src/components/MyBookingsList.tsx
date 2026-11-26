@@ -38,6 +38,7 @@ export function MyBookingsList({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string[]>>({});
 
   function draftFor(b: MyBooking): string[] {
@@ -58,6 +59,7 @@ export function MyBookingsList({
     if (!confirm("Er du sikker på, at du vil aflyse denne booking?")) return;
     setBusyId(id);
     setError(null);
+    setNotice(null);
     try {
       const res = await fetch(`/api/bookings/${id}/cancel`, { method: "POST" });
       const data = await res.json();
@@ -68,6 +70,15 @@ export function MyBookingsList({
       setItems((prev) =>
         prev.map((b) => (b._id === id ? { ...b, status: "cancelled" } : b)),
       );
+      if (data.refundStatus === "succeeded") {
+        setNotice("Bookingen er aflyst, og din forudbetaling er refunderet.");
+      } else if (data.refundStatus === "pending") {
+        setNotice("Bookingen er aflyst. Din refundering er sat i gang.");
+      } else if (data.refundStatus === "retained") {
+        setNotice("Bookingen er aflyst. Da aflysningen skete mindre end 24 timer før, beholder vi forudbetalingen.");
+      } else {
+        setNotice("Bookingen er aflyst.");
+      }
     } catch {
       setError("Kunne ikke oprette forbindelse. Prøv igen.");
     } finally {
@@ -119,6 +130,11 @@ export function MyBookingsList({
       {error && (
         <p className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-600">
           {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="rounded-xl bg-green-50 px-4 py-2 text-sm text-green-800">
+          {notice}
         </p>
       )}
       {items.map((b) => {

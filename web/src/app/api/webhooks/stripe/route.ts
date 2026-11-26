@@ -255,13 +255,19 @@ async function handleChargeRefunded(charge: Stripe.Charge) {
   try {
     console.log(`Charge refunded: ${charge.id}`)
 
-    // Find booking with this charge ID in metadata
-    // Update booking status to 'cancelled'
-    // TODO: Implement refund handling
+    const paymentIntentId =
+      typeof charge.payment_intent === 'string'
+        ? charge.payment_intent
+        : charge.payment_intent?.id
+    if (!charge.refunded || !paymentIntentId) return
 
-    if (charge.metadata?.paymentIntentId) {
-      console.log(`Processing refund for payment intent: ${charge.metadata.paymentIntentId}`)
-    }
+    const booking = await writeClient.fetch<{ _id: string } | null>(
+      '*[_type == "booking" && stripePaymentIntentId == $paymentIntentId][0]{ _id }',
+      { paymentIntentId },
+    )
+    if (!booking) return
+
+    await writeClient.patch(booking._id).set({ paymentStatus: 'refunded' }).commit()
   } catch (error) {
     console.error('Error handling refund:', error)
     throw error

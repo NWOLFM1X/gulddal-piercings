@@ -31,6 +31,7 @@ function PaymentForm({
   const stripe = useStripe()
   const elements = useElements()
   const [isLoading, setIsLoading] = useState(false)
+  const [refundTermsAccepted, setRefundTermsAccepted] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
 
@@ -101,6 +102,32 @@ function PaymentForm({
         </div>
       </div>
 
+      <section
+        aria-labelledby="refund-policy-heading"
+        className="rounded-lg border-2 border-red-300 bg-red-50 p-4 text-red-950"
+      >
+        <h3 id="refund-policy-heading" className="font-bold">
+          Vigtigt: Afbestilling og refundering
+        </h3>
+        <p className="mt-2 text-sm">
+          Du får forudbetalingen refunderet, hvis du aflyser mere end 24 timer før
+          din booking. Når der er 24 timer eller mindre til aftalen, refunderes
+          forudbetalingen ikke, og vi beholder beløbet. Eksempel: Har du en tid
+          kl. 13.30, skal du aflyse senest kl. 13.29 dagen før for at få pengene
+          tilbage.
+        </p>
+        <label className="mt-3 flex cursor-pointer items-start gap-3 text-sm font-semibold">
+          <input
+            type="checkbox"
+            required
+            checked={refundTermsAccepted}
+            onChange={(event) => setRefundTermsAccepted(event.target.checked)}
+            className="mt-0.5 h-4 w-4 shrink-0 accent-pink-600"
+          />
+          <span>Jeg har læst og accepterer afbestillings- og refunderingsvilkårene.</span>
+        </label>
+      </section>
+
       {/* Stripe Payment Element */}
       <div className="rounded-lg border border-gray-200 p-4 dark:border-gray-700">
         <PaymentElement />
@@ -122,7 +149,7 @@ function PaymentForm({
       {/* Submit Button */}
       <button
         type="submit"
-        disabled={!stripe || isLoading}
+        disabled={!stripe || isLoading || !refundTermsAccepted}
         className="w-full rounded-lg bg-pink-600 px-4 py-3 font-semibold text-white transition-colors hover:bg-pink-700 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-pink-700 dark:hover:bg-pink-600"
       >
         {isLoading ? 'Behandler betaling...' : `Betal ${(amount + tax).toFixed(2)} kr`}
