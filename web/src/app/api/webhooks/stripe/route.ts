@@ -2,7 +2,10 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { headers } from 'next/headers'
 import { getStripe } from '@/lib/stripe'
 import { writeClient } from '@/sanity/lib/writeClient'
-import { sendBookingConfirmationEmail } from '@/lib/email'
+import {
+  sendBookingConfirmationEmail,
+  sendOwnerBookingNotification,
+} from '@/lib/email'
 import { releaseSlotReservation } from '@/lib/slot-reservations'
 import type Stripe from 'stripe'
 
@@ -125,8 +128,9 @@ async function handlePaymentSucceeded(paymentIntent: Stripe.PaymentIntent) {
       status: string
       reservationId?: string
       paymentIntentId?: string
+      startsAt: string
     } | null>(
-      '*[_type == "timeSlot" && _id == $slotId][0]{ _id, _rev, status, reservationId, paymentIntentId }',
+      '*[_type == "timeSlot" && _id == $slotId][0]{ _id, _rev, status, reservationId, paymentIntentId, startsAt }',
       { slotId },
     )
     if (
@@ -202,11 +206,40 @@ async function handlePaymentSucceeded(paymentIntent: Stripe.PaymentIntent) {
           phone,
           piercingName: 'Piercing', // TODO: Fetch actual piercing names
           message: message || '',
+          startsAt: slot.startsAt,
         },
         `${process.env.NEXT_PUBLIC_SITE_URL}/mine-bookinger`
       )
     } catch (emailError) {
       console.error('Failed to send confirmation email:', emailError)
+      // Don't fail the webhook if email fails - booking is already created
+    }
+
+    try {
+      const [settings, piercings] = await Promise.all([
+        writeClient.fetch<{ notifyEmail?: string } | null>(
+          '*[_type == "siteSettings"][0]{ notifyEmail }',
+        ),
+        writeClient.fetch<{ name: string; price: number }[]>(
+          '*[_type == "piercingType" && _id in $ids]{ name, price }',
+          { ids: piercingIdArray },
+        ),
+      ])
+      const notifyEmail = settings?.notifyEmail?.trim()
+
+      if (notifyEmail) {
+        await sendOwnerBookingNotification(notifyEmail, {
+          name,
+          email,
+          phone,
+          message: message || '',
+          piercingName: piercings.map((piercing) => piercing.name).join(', ') || 'Piercing',
+          price: piercings.reduce((total, piercing) => total + (piercing.price ?? 0), 0),
+          startsAt: slot.startsAt,
+        })
+      }
+    } catch (emailError) {
+      console.error('Failed to send owner booking notification:', emailError)
       // Don't fail the webhook if email fails - booking is already created
     }
   } catch (error) {
